@@ -750,7 +750,57 @@ final class TripperPanel {
             case DISCONNECTED:
                 primary.setText(saved ? tr("Reconectar", "Reconnect", "Reconectar") : tr("Conectar", "Connect", "Conectar"));
                 styleButton(primary, true);
-                primary.setOnClickListener(v -> bridge.userConnect());
+                primary.setOnClickListener(v -> {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        boolean needScan = activity.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED;
+                        boolean needConnect = activity.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED;
+                        if (needScan || needConnect) {
+                            Toast.makeText(activity,
+                                    tr("Permita 'Dispositivos proximos' para conectar ao Tripper.",
+                                            "Allow 'Nearby devices' permission to connect to Tripper.",
+                                            "Permite 'Dispositivos cercanos' para conectar al Tripper."),
+                                    Toast.LENGTH_LONG).show();
+                            try {
+                                activity.requestPermissions(new String[]{
+                                        android.Manifest.permission.BLUETOOTH_SCAN,
+                                        android.Manifest.permission.BLUETOOTH_CONNECT
+                                }, 7412);
+                            } catch (Throwable ignored) {}
+                            return;
+                        }
+                    }
+                    try {
+                        android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager) activity.getSystemService(android.content.Context.BLUETOOTH_SERVICE);
+                        android.bluetooth.BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                        if (adapter == null) {
+                            Toast.makeText(activity,
+                                    tr("Bluetooth nao disponivel neste aparelho.",
+                                            "Bluetooth is not available on this device.",
+                                            "Bluetooth no disponible en este dispositivo."),
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (!adapter.isEnabled()) {
+                            Toast.makeText(activity,
+                                    tr("Ative o Bluetooth para conectar ao Tripper.",
+                                            "Turn on Bluetooth to connect to Tripper.",
+                                            "Activa Bluetooth para conectar al Tripper."),
+                                    Toast.LENGTH_SHORT).show();
+                            try {
+                                activity.startActivity(new android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE));
+                            } catch (Throwable ignored) {}
+                            return;
+                        }
+                    } catch (SecurityException e) {
+                        Toast.makeText(activity,
+                                tr("Permissao de Bluetooth necessaria.",
+                                        "Bluetooth permission is required.",
+                                        "Se requiere permiso de Bluetooth."),
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    bridge.userConnect();
+                });
                 break;
             case CONNECTED:
                 primary.setText(tr("Desconectar", "Disconnect", "Desconectar"));

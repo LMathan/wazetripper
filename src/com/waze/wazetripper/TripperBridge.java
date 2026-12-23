@@ -448,7 +448,13 @@ final class TripperBridge {
     @SuppressLint("MissingPermission")
     private void startGattServer() {
         if (gattServer != null) return;
-        BluetoothGattServer server = bluetoothManager.openGattServer(appContext, gattServerCallback);
+        BluetoothGattServer server;
+        try {
+            server = bluetoothManager.openGattServer(appContext, gattServerCallback);
+        } catch (SecurityException e) {
+            log("GATT Server: permissao BLUETOOTH_CONNECT ausente (" + e.getMessage() + ")");
+            return;
+        }
         if (server == null) {
             log("GATT Server: openGattServer() retornou null.");
             return;
